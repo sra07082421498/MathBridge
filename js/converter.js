@@ -290,7 +290,7 @@ function convertLatex(text) {
             
                 // 앞의 문자와 vec 명령어 분리
                 if (/[a-zA-Z0-9}]$/.test(result)) {
-                    result += "~";
+                    result += " ";
                 }
             
                 result += "vec{"
@@ -377,16 +377,21 @@ function convertLatex(text) {
                 continue;
             }
 
-
             // 공백 명령
             const spaces = {
-                "\\quad": "~",
-                "\\qquad": "~~",
-                "\\,": "~",
-                "\\;": "~~",
+                "\\quad": "  ",
+                "\\qquad": "    ",
+                "\\,": " ",
+                "\\;": "  ",
                 "\\!": "",
-                "\\:": "~"
+                "\\:": " "
             };
+            
+            if (Object.prototype.hasOwnProperty.call(spaces, command)) {
+                result += spaces[command];
+                i = j;
+                continue;
+            }
             
             if (Object.prototype.hasOwnProperty.call(spaces, command)) {
                 result += spaces[command];
