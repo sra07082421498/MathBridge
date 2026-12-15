@@ -3,6 +3,11 @@
 // LaTeX to Hangul Equation Converter
 // ==========================================
 
+
+// ==========================================
+// 1. 기호 사전
+// ==========================================
+
 const HWP_SYMBOLS = {
 
     // 연산 기호
@@ -109,7 +114,7 @@ const HWP_SYMBOLS = {
 
 
 // ==========================================
-// 그룹 분석
+// 2. 그룹 분석
 // ==========================================
 
 function readGroup(text, start) {
@@ -149,7 +154,7 @@ function readGroup(text, start) {
 
 
 // ==========================================
-// 인수 분석
+// 3. 인수 분석
 // ==========================================
 
 function readArgument(text, start) {
@@ -184,7 +189,7 @@ function readArgument(text, start) {
 
 
 // ==========================================
-// LaTeX 변환
+// 4. LaTeX 변환 엔진
 // ==========================================
 
 function convertLatex(text) {
@@ -196,22 +201,69 @@ function convertLatex(text) {
 
         const char = text[i];
 
+
+        // ----------------------------------
         // 일반 공백
+        // ----------------------------------
+
         if (/\s/.test(char)) {
+
             result += " ";
             i++;
+
             continue;
         }
 
+
+        // ----------------------------------
         // 백슬래시 명령어
+        // ----------------------------------
+
         if (char === "\\") {
+
 
             // 줄바꿈
             if (text.slice(i, i + 2) === "\\\\") {
+
                 result += "#";
                 i += 2;
+
                 continue;
             }
+
+
+            // ----------------------------------
+            // LaTeX 간격 명령
+            // ----------------------------------
+
+            const spacingCommands = {
+
+                "\\,": "~",
+                "\\:": "~~",
+                "\\;": "~~~",
+                "\\!": ""
+            };
+
+            const spacingCommand = text.slice(i, i + 2);
+
+            if (
+                Object.prototype.hasOwnProperty.call(
+                    spacingCommands,
+                    spacingCommand
+                )
+            ) {
+
+                result += spacingCommands[spacingCommand];
+
+                i += 2;
+
+                continue;
+            }
+
+
+            // ----------------------------------
+            // 명령어 이름 분석
+            // ----------------------------------
 
             let j = i + 1;
 
@@ -221,7 +273,11 @@ function convertLatex(text) {
 
             const command = text.slice(i, j);
 
+
+            // ----------------------------------
             // 분수
+            // ----------------------------------
+
             if ([
                 "\\frac",
                 "\\dfrac",
@@ -229,6 +285,7 @@ function convertLatex(text) {
             ].includes(command)) {
 
                 const numerator = readArgument(text, j);
+
                 const denominator = readArgument(
                     text,
                     numerator.end
@@ -241,10 +298,15 @@ function convertLatex(text) {
                     + "}";
 
                 i = denominator.end;
+
                 continue;
             }
 
-            // 제곱근
+
+            // ----------------------------------
+            // 제곱근 및 거듭제곱근
+            // ----------------------------------
+
             if (command === "\\sqrt") {
 
                 let pos = j;
@@ -259,6 +321,7 @@ function convertLatex(text) {
                     }
 
                     degree = text.slice(pos + 1, end);
+
                     pos = end + 1;
                 }
 
@@ -280,29 +343,37 @@ function convertLatex(text) {
                 }
 
                 i = group.end;
+
                 continue;
             }
 
+
+            // ----------------------------------
             // 벡터
+            // ----------------------------------
+
             if (command === "\\vec") {
-            
+
                 const group = readArgument(text, j);
-            
-                // 앞의 문자와 vec 명령어 분리
+
                 if (/[a-zA-Z0-9}]$/.test(result)) {
                     result += " ";
                 }
-            
+
                 result += "vec{"
                     + convertLatex(group.value)
                     + "}";
-            
+
                 i = group.end;
+
                 continue;
             }
-            
 
+
+            // ----------------------------------
             // 장식 기호
+            // ----------------------------------
+
             const decorations = {
 
                 "\\hat": "HAT",
@@ -326,10 +397,15 @@ function convertLatex(text) {
                     + "}";
 
                 i = group.end;
+
                 continue;
             }
 
+
+            // ----------------------------------
             // 적분 및 합
+            // ----------------------------------
+
             const operators = {
 
                 "\\sum": "SUM",
@@ -345,75 +421,90 @@ function convertLatex(text) {
             if (operators[command]) {
 
                 result += operators[command];
+
                 i = j;
+
                 continue;
             }
 
+
+            // ----------------------------------
             // 극한
+            // ----------------------------------
+
             if (command === "\\lim") {
 
                 result += "Lim";
+
                 i = j;
+
                 continue;
             }
 
+
+            // ----------------------------------
             // 함수
+            // ----------------------------------
+
             const functions = [
 
                 "\\sin", "\\cos", "\\tan",
                 "\\cot", "\\sec", "\\csc",
+
                 "\\arcsin", "\\arccos", "\\arctan",
+
                 "\\sinh", "\\cosh", "\\tanh",
-                "\\coth", "\\log", "\\ln",
-                "\\lg", "\\exp", "\\max",
-                "\\min", "\\sup", "\\inf",
-                "\\det", "\\dim", "\\ker",
-                "\\gcd"
+                "\\coth",
+
+                "\\log", "\\ln", "\\lg",
+                "\\exp",
+
+                "\\max", "\\min",
+                "\\sup", "\\inf",
+
+                "\\det", "\\dim",
+                "\\ker", "\\gcd"
             ];
 
             if (functions.includes(command)) {
 
                 result += command.slice(1);
+
                 i = j;
+
                 continue;
             }
 
-            // 공백 명령
+
+            // ----------------------------------
+            // 넓은 공백
+            // ----------------------------------
+
             const spaces = {
+
                 "\\quad": "~~~~",
                 "\\qquad": "~~~~~~~~"
             };
-            
-            if (Object.prototype.hasOwnProperty.call(spaces, command)) {
+
+            if (
+                Object.prototype.hasOwnProperty.call(
+                    spaces,
+                    command
+                )
+            ) {
+
                 result += spaces[command];
+
                 i = j;
-                continue;
-            }
-            
-            if (Object.prototype.hasOwnProperty.call(spaces, command)) {
-                result += spaces[command];
-                i = j;
-                continue;
-            }
-            
-            if (Object.prototype.hasOwnProperty.call(spaces, command)) {
-                result += spaces[command];
-                i = j;
-                continue;
-            }
-
-            if (spaces[command] !== undefined) {
-
-                result += spaces[command];
-
-                i = command.length === 2
-                    ? i + 2
-                    : j;
 
                 continue;
             }
 
+
+            // ----------------------------------
             // 크기 지정 명령
+            // ----------------------------------
+
             if ([
 
                 "\\left",
@@ -426,10 +517,15 @@ function convertLatex(text) {
             ].includes(command)) {
 
                 i = j;
+
                 continue;
             }
 
+
+            // ----------------------------------
             // 텍스트 명령
+            // ----------------------------------
+
             if ([
 
                 "\\text",
@@ -445,19 +541,34 @@ function convertLatex(text) {
                 result += group.value;
 
                 i = group.end;
+
                 continue;
             }
 
+
+            // ----------------------------------
             // 기호 사전
-            if (HWP_SYMBOLS[command] !== undefined) {
+            // ----------------------------------
+
+            if (
+                Object.prototype.hasOwnProperty.call(
+                    HWP_SYMBOLS,
+                    command
+                )
+            ) {
 
                 result += HWP_SYMBOLS[command];
 
                 i = j;
+
                 continue;
             }
 
+
+            // ----------------------------------
             // 특수문자
+            // ----------------------------------
+
             if (j === i + 1) {
 
                 const escaped = {
@@ -474,17 +585,27 @@ function convertLatex(text) {
                 result += escaped[text[j]] ?? text[j];
 
                 i = j + 1;
+
                 continue;
             }
 
+
+            // ----------------------------------
             // 미지원 명령어
+            // ----------------------------------
+
             result += command;
 
             i = j;
+
             continue;
         }
 
+
+        // ----------------------------------
         // 중괄호
+        // ----------------------------------
+
         if (char === "{") {
 
             const group = readGroup(text, i);
@@ -494,20 +615,27 @@ function convertLatex(text) {
                 + "}";
 
             i = group.end;
+
             continue;
         }
 
+
+        // ----------------------------------
         // 일반 문자
+        // ----------------------------------
+
         result += char;
+
         i++;
     }
+
 
     return result;
 }
 
 
 // ==========================================
-// 외부 연결
+// 5. 외부 연결
 // ==========================================
 
 window.MathBridgeConverter = {
