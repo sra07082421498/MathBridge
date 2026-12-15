@@ -288,7 +288,7 @@ function convertLatex(text) {
 
                 const group = readArgument(text, j);
 
-                result += "VEC "
+                result += "vec "
                     + convertLatex(group.value);
                 
                 i = group.end;
