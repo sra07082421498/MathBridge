@@ -48,6 +48,14 @@ header p {
   color: #dce5f1;
 }
 
+header .academy-brand {
+  margin-top: 12px;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  color: #ffffff;
+  opacity: 0.9;
+}
+
 .container {
   max-width: 1100px;
   margin: 30px auto;
@@ -113,7 +121,8 @@ footer {
 
 <header>
   <h1>MathBridge</h1>
-  <p>LaTeX ↔ Hangul Equation Converter</p>
+  <p>LaTeX → Hangul Equation Converter</p>
+  <p class="academy-brand">Seoul Robot Academy | 서울로봇학원</p>
 </header>
 
 <div class="container">
@@ -146,26 +155,12 @@ footer {
     <button onclick="copyHwp()">한글 수식 코드 복사</button>
   </div>
 
-  <div class="panel">
-    <h2>④ 기타 출력</h2>
-
-    <button onclick="alert('SVG 변환 기능은 개발 예정입니다.')">
-      SVG 저장
-    </button>
-
-    <button onclick="alert('PNG 변환 기능은 개발 예정입니다.')">
-      PNG 저장
-    </button>
-
-    <button onclick="alert('HTML 변환 기능은 개발 예정입니다.')">
-      HTML 출력
-    </button>
-  </div>
 
 </div>
 
 <footer>
-  MathBridge | Free Equation Converter
+  MathBridge · Free LaTeX to Hangul Equation Converter<br>
+  제작 및 운영: Seoul Robot Academy (서울로봇학원)
 </footer>
 <script src="js/converter.js?v=0.5"></script>
 <script>
