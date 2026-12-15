@@ -167,20 +167,27 @@ footer {
 <footer>
   MathBridge | Free Equation Converter
 </footer>
-
+<script src="js/converter.js"></script>
 <script>
 function convert() {
   const latex = document.getElementById("latexInput").value;
   const preview = document.getElementById("preview");
+  const output = document.getElementById("hwpOutput");
 
-  preview.innerHTML = "\\[" + latex + "\\]";
+  try {
+    // 수식 미리보기
+    preview.innerHTML = "\\[" + latex + "\\]";
 
-  if (window.MathJax) {
-    MathJax.typesetPromise([preview]);
+    if (window.MathJax) {
+      MathJax.typesetPromise([preview]);
+    }
+
+    // 한글 수식 변환
+    output.value = MathBridgeConverter.latexToHwp(latex);
+
+  } catch (error) {
+    output.value = "변환 오류: " + error.message;
   }
-
-  document.getElementById("hwpOutput").value =
-    "한글 수식 변환 엔진 개발 중";
 }
 
 function copyHwp() {
