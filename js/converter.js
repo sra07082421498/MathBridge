@@ -230,33 +230,23 @@ function convertLatex(text) {
 
                 continue;
             }
-
-
-            // ----------------------------------
+            
             // LaTeX 간격 명령
-            // ----------------------------------
-
-            const spacingCommands = {
-
-                "\\,": "~",
-                "\\:": "~~",
-                "\\;": "~~~",
-                "\\!": ""
+            const spacingMap = {
+                ",": "~",
+                ":": "~~",
+                ";": "~~~",
+                "!": ""
             };
-
-            const spacingCommand = text.slice(i, i + 2);
-
-            if (
-                Object.prototype.hasOwnProperty.call(
-                    spacingCommands,
-                    spacingCommand
-                )
-            ) {
-
-                result += spacingCommands[spacingCommand];
-
+            
+            const nextChar = text[i + 1];
+            
+            if (Object.prototype.hasOwnProperty.call(spacingMap, nextChar)) {
+            
+                result += spacingMap[nextChar];
+            
                 i += 2;
-
+            
                 continue;
             }
 
