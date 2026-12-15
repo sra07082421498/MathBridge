@@ -285,12 +285,18 @@ function convertLatex(text) {
 
             // 벡터
             if (command === "\\vec") {
-
+            
                 const group = readArgument(text, j);
-
-                result += "vec "
-                    + convertLatex(group.value);
-                
+            
+                // 앞의 문자와 vec 명령어 분리
+                if (/[a-zA-Z0-9}]$/.test(result)) {
+                    result += "~";
+                }
+            
+                result += "vec{"
+                    + convertLatex(group.value)
+                    + "}";
+            
                 i = group.end;
                 continue;
             }
