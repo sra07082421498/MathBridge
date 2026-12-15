@@ -300,6 +300,7 @@ function convertLatex(text) {
                 i = group.end;
                 continue;
             }
+            
 
             // 장식 기호
             const decorations = {
