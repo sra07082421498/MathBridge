@@ -380,13 +380,15 @@ function convertLatex(text) {
 
             // 공백 명령
             const spaces = {
-                "\\quad": "~",
-                "\\qquad": "~~",
-                "\\,": "~",
-                "\\;": "~~",
-                "\\!": "",
-                "\\:": "~"
+                "\\quad": "~~~~",
+                "\\qquad": "~~~~~~~~"
             };
+            
+            if (Object.prototype.hasOwnProperty.call(spaces, command)) {
+                result += spaces[command];
+                i = j;
+                continue;
+            }
             
             if (Object.prototype.hasOwnProperty.call(spaces, command)) {
                 result += spaces[command];
