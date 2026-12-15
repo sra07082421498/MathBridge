@@ -9,7 +9,7 @@ const HWP_SYMBOLS = {
     "\\pm": "+-",
     "\\mp": "-+",
     "\\times": "times",
-    "\\cdot": "cdot",
+    "\\cdot": "·",
     "\\div": "div",
 
     // 비교 기호
@@ -288,10 +288,9 @@ function convertLatex(text) {
 
                 const group = readArgument(text, j);
 
-                result += "VEC {"
-                    + convertLatex(group.value)
-                    + "}";
-
+                result += "VEC "
+                    + convertLatex(group.value);
+                
                 i = group.end;
                 continue;
             }
