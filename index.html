@@ -4,13 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>MathBridge | 서울로봇학원</title>
+<title>MathBridge - 수식 변환기</title>
 
-<meta name="description" content="LaTeX 수식을 한글 수식 입력기 코드로 변환하는 무료 웹 프로그램입니다. Seoul Robot Academy 제작.">
-<meta name="author" content="Seoul Robot Academy">
-<meta name="theme-color" content="#263b59">
-
-<!-- MathJax 설정 -->
 <script>
 window.MathJax = {
   tex: {
@@ -19,9 +14,6 @@ window.MathJax = {
   },
   options: {
     skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
-  },
-  startup: {
-    typeset: false
   }
 };
 </script>
@@ -29,74 +21,40 @@ window.MathJax = {
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
 
 <style>
-
-/* =================================
-   기본 설정
-================================= */
-
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  font-family: Arial, "Malgun Gothic", sans-serif;
+  font-family: Arial, sans-serif;
   background: #f4f6fa;
   color: #222;
-  line-height: 1.5;
 }
-
-/* =================================
-   상단 헤더
-================================= */
 
 header {
   background: #263b59;
   color: white;
-  padding: 30px 20px;
+  padding: 22px;
   text-align: center;
 }
 
 header h1 {
   margin: 0;
-  font-size: 32px;
-  letter-spacing: 1px;
 }
 
-header .subtitle {
-  margin: 8px 0 20px;
+header p {
+  margin-bottom: 0;
   color: #dce5f1;
-  font-size: 15px;
 }
 
-/* 학원 브랜드 */
-
-.academy-brand {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px 28px;
-  border: 1px solid rgba(255,255,255,0.4);
-  border-radius: 8px;
-  background: rgba(255,255,255,0.08);
-}
-
-.academy-brand .english {
-  font-size: 15px;
-  font-weight: bold;
-  letter-spacing: 1.5px;
-  color: #ffffff;
-}
-
-.academy-brand .korean {
-  margin-top: 3px;
+header .academy-brand {
+  margin-top: 12px;
   font-size: 13px;
-  color: #dce5f1;
+  letter-spacing: 0.3px;
+  color: #ffffff;
+  opacity: 0.9;
 }
-
-/* =================================
-   본문
-================================= */
 
 .container {
   max-width: 1100px;
@@ -112,16 +70,6 @@ header .subtitle {
   box-shadow: 0 2px 8px rgba(0,0,0,0.06);
 }
 
-.panel h2 {
-  margin-top: 0;
-  margin-bottom: 15px;
-  font-size: 19px;
-}
-
-/* =================================
-   입력창
-================================= */
-
 textarea {
   width: 100%;
   min-height: 150px;
@@ -130,386 +78,168 @@ textarea {
   border-radius: 7px;
   font-size: 15px;
   resize: vertical;
-  font-family: Consolas, monospace;
-  line-height: 1.6;
 }
-
-textarea:focus {
-  outline: none;
-  border-color: #315d91;
-  box-shadow: 0 0 0 2px rgba(49,93,145,0.12);
-}
-
-.output {
-  background: #f7f8fa;
-  min-height: 150px;
-}
-
-/* =================================
-   버튼
-================================= */
 
 button {
   padding: 11px 18px;
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  margin: 8px 3px 0 0;
+  margin: 5px 3px;
   background: #315d91;
   color: white;
   font-size: 14px;
-  font-weight: bold;
 }
 
 button:hover {
-  background: #24466f;
+  opacity: 0.85;
 }
-
-button.secondary {
-  background: #697586;
-}
-
-button.secondary:hover {
-  background: #505b6b;
-}
-
-/* =================================
-   수식 미리보기
-================================= */
 
 .preview {
-  min-height: 120px;
-  padding: 25px 20px;
+  min-height: 100px;
+  padding: 20px;
   border: 1px solid #ddd;
   border-radius: 7px;
   overflow-x: auto;
   background: #fff;
-  text-align: center;
 }
 
-.preview mjx-container {
-  max-width: 100%;
+.output {
+  background: #f7f8fa;
+  min-height: 120px;
 }
-
-/* =================================
-   상태 메시지
-================================= */
-
-.status {
-  margin-top: 10px;
-  font-size: 13px;
-  color: #52718f;
-}
-
-/* =================================
-   하단
-================================= */
 
 footer {
   text-align: center;
-  padding: 30px 15px;
-  background: #263b59;
-  color: #dce5f1;
-  font-size: 13px;
-  line-height: 1.9;
+  padding: 25px;
+  color: #777;
 }
-
-footer strong {
-  color: white;
-}
-
-footer .copyright {
-  margin-top: 8px;
-  opacity: 0.75;
-}
-
-/* =================================
-   모바일
-================================= */
-
-@media (max-width: 600px) {
-
-  header {
-    padding: 25px 12px;
-  }
-
-  header h1 {
-    font-size: 27px;
-  }
-
-  .container {
-    padding: 12px;
-    margin: 15px auto;
-  }
-
-  .panel {
-    padding: 16px;
-  }
-
-  textarea {
-    min-height: 130px;
-  }
-
-  button {
-    width: 100%;
-    margin: 5px 0;
-  }
-
-  .academy-brand {
-    width: 90%;
-  }
-}
-
 </style>
 </head>
 
 <body>
 
-<!-- =================================
-     HEADER
-================================= -->
-
 <header>
-
   <h1>MathBridge</h1>
-
-  <p class="subtitle">
-    LaTeX → Hangul Equation Converter
-  </p>
-
-  <div class="academy-brand">
-
-    <span class="english">
-      SEOUL ROBOT ACADEMY
-    </span>
-
-    <span class="korean">
-      서울로봇학원
-    </span>
-
-  </div>
-
+  <p>LaTeX → Hangul Equation Converter</p>
+  <p class="academy-brand">Seoul Robot Academy | 서울로봇학원</p>
 </header>
-
-
-<!-- =================================
-     MAIN
-================================= -->
 
 <div class="container">
 
-  <!-- LaTeX 입력 -->
-
   <div class="panel">
-
     <h2>① LaTeX 입력</h2>
 
-    <textarea
-      id="latexInput"
-      placeholder="LaTeX 수식을 입력하세요."
-    ></textarea>
+    <textarea id="latexInput"
+      placeholder="LaTeX 수식을 입력하세요."></textarea>
 
-    <button onclick="convert()">
-      수식 미리보기 및 변환
-    </button>
-
-    <button class="secondary" onclick="clearAll()">
-      초기화
-    </button>
-
+    <button onclick="convert()">수식 미리보기 및 변환</button>
+    <button onclick="clearAll()">초기화</button>
   </div>
 
-
-  <!-- 수식 미리보기 -->
-
   <div class="panel">
-
     <h2>② 수식 미리보기</h2>
-
     <div id="preview" class="preview">
       수식 미리보기가 표시됩니다.
     </div>
-
-    <div id="status" class="status">
-      LaTeX 수식을 입력한 후 변환 버튼을 눌러주세요.
-    </div>
-
   </div>
-
-
-  <!-- 한글 수식 코드 -->
 
   <div class="panel">
-
     <h2>③ 한글 수식 입력기 코드</h2>
 
-    <textarea
-      id="hwpOutput"
+    <textarea id="hwpOutput"
       class="output"
       placeholder="변환된 한글 수식 코드가 표시됩니다."
-      readonly
-    ></textarea>
+      readonly></textarea>
 
-    <button onclick="copyHwp()">
-      한글 수식 코드 복사
-    </button>
-
+    <p id="conversionStatus" role="status" style="white-space:pre-wrap;color:#8a4b00"></p>
+    <button onclick="copyHwp()">한글 수식 코드 복사</button>
   </div>
+
 
 </div>
 
-
-<!-- =================================
-     FOOTER
-================================= -->
-
 <footer>
-
-  <strong>MathBridge</strong><br>
-
-  Free LaTeX to Hangul Equation Converter<br>
-
-  제작 및 운영:
-  <strong>Seoul Robot Academy (서울로봇학원)</strong>
-
-  <div class="copyright">
-    © Seoul Robot Academy. All Rights Reserved.
-  </div>
-
+  MathBridge · Free LaTeX to Hangul Equation Converter<br>
+  제작 및 운영: Seoul Robot Academy (서울로봇학원)
 </footer>
-
-
-<!-- =================================
-     CONVERTER
-================================= -->
-
-<script src="js/converter.js?v=0.5.0"></script>
-
+<script src="js/converter.js?v=0.6.0"></script>
 <script>
+let previewRequest = 0;
+let previewQueue = Promise.resolve();
 
-
-// =================================
-// LaTeX 변환
-// =================================
-
-async function convert() {
-
+function convert() {
   const latex = document.getElementById("latexInput").value;
-
   const preview = document.getElementById("preview");
-
   const output = document.getElementById("hwpOutput");
+  const source = MathBridgeConverter.normalizeInput(latex);
+  const request = ++previewRequest;
 
-  const status = document.getElementById("status");
-
-
-  if (!latex.trim()) {
-
-    status.textContent = "LaTeX 수식을 입력해주세요.";
-
-    return;
+  // 미리보기 오류와 HWP 변환 오류를 서로 분리
+  try {
+    const result = MathBridgeConverter.convertDetailed(latex);
+    output.value = result.code;
+    document.getElementById("conversionStatus").textContent = result.warnings.join("\n");
+  } catch (error) {
+    output.value = "";
+    document.getElementById("conversionStatus").textContent = "변환 오류: " + error.message;
   }
 
+  // align·gather·equation은 이미 디스플레이 환경이므로 중복 감싸지 않음.
+  const standalone = /^\\begin\{(align\*?|gather\*?|equation\*?)\}/.test(source);
+  const display = !source ? "수식 미리보기가 표시됩니다."
+    : standalone ? source : "\\[" + source + "\\]";
 
-  try {
-
-    // 한글 수식 변환
-
-    output.value = MathBridgeConverter.latexToHwp(latex);
-
-
-    // 수식 미리보기
-
-    preview.innerHTML = "\\[" + latex + "\\]";
-
-
-    // MathJax 렌더링
-
-    if (window.MathJax && MathJax.typesetPromise) {
-
-      await MathJax.typesetPromise([preview]);
-
+  // MathJax의 비동기 렌더링이 이전 요청과 겹치지 않도록 순서대로 처리.
+  previewQueue = previewQueue.catch(() => {}).then(async () => {
+    if (request !== previewRequest) return;
+    const mathJax = window.MathJax;
+    if (mathJax && typeof mathJax.typesetClear === "function") {
+      mathJax.typesetClear([preview]);
     }
+    // 수식에 포함된 <, >를 HTML로 해석하지 않음.
+    preview.textContent = display;
 
-
-    status.textContent = "수식 변환이 완료되었습니다.";
-
-  }
-
-  catch (error) {
-
-    output.value = "변환 오류: " + error.message;
-
-    preview.textContent = "수식 미리보기에 오류가 발생했습니다.";
-
-    status.textContent = "변환 중 오류가 발생했습니다.";
-
-  }
-
+    if (!source) return;
+    try {
+      if (mathJax && mathJax.startup && mathJax.startup.promise) {
+        await mathJax.startup.promise;
+      }
+      if (request !== previewRequest) return;
+      if (mathJax && typeof mathJax.typesetPromise === "function") {
+        await mathJax.typesetPromise([preview]);
+      }
+    } catch (error) {
+      if (request === previewRequest) {
+        preview.textContent = "미리보기 오류: " + error.message;
+      }
+    }
+  });
 }
 
-
-// =================================
-// 복사
-// =================================
-
-async function copyHwp() {
-
+function copyHwp() {
   const output = document.getElementById("hwpOutput");
 
-  if (!output.value) {
+  if (!output.value) return;
 
-    alert("복사할 수식이 없습니다.");
-
-    return;
-  }
-
-  try {
-
-    await navigator.clipboard.writeText(output.value);
-
-    alert("한글 수식 코드가 복사되었습니다.");
-
-  }
-
-  catch (error) {
-
-    output.select();
-
-    document.execCommand("copy");
-
-    alert("한글 수식 코드가 복사되었습니다.");
-
-  }
-
+  navigator.clipboard.writeText(output.value)
+    .then(() => alert("복사했습니다."));
 }
-
-
-// =================================
-// 초기화
-// =================================
 
 function clearAll() {
-
   document.getElementById("latexInput").value = "";
-
   document.getElementById("hwpOutput").value = "";
-
+  document.getElementById("conversionStatus").textContent = "";
   const preview = document.getElementById("preview");
-
-  preview.innerHTML = "수식 미리보기가 표시됩니다.";
-
-  if (window.MathJax && MathJax.typesetClear) {
-
-    MathJax.typesetClear([preview]);
-
-  }
-
-  document.getElementById("status").textContent =
-    "LaTeX 수식을 입력한 후 변환 버튼을 눌러주세요.";
-
+  const request = ++previewRequest;
+  previewQueue = previewQueue.catch(() => {}).then(() => {
+    if (request !== previewRequest) return;
+    if (window.MathJax && typeof window.MathJax.typesetClear === "function") {
+      window.MathJax.typesetClear([preview]);
+    }
+    preview.textContent = "수식 미리보기가 표시됩니다.";
+  });
 }
-
 </script>
 
 </body>
