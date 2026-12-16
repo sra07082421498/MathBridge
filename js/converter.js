@@ -1,5 +1,5 @@
 // ==========================================
-// MathBridge 0.5
+// MathBridge 0.6
 // LaTeX to Hangul Equation Converter
 // ==========================================
 
@@ -117,14 +117,14 @@ const HWP_FRACTIONS = new Set(["frac", "dfrac", "tfrac"]);
 const HWP_BINOMIALS = new Set(["binom", "dbinom", "tbinom"]);
 const HWP_DECORATIONS = {
     hat: "HAT", bar: "BAR", overline: "BAR",
-    overrightarrow: "VEC",
+    overrightarrow: "VEC", overleftrightarrow: "DYAD",
     tilde: "TILDE", dot: "DOT", ddot: "DDOT",
     check: "CHECK", acute: "ACUTE", grave: "GRAVE", underline: "UNDER"
 };
 const HWP_OPERATORS = {
     sum: "SUM", prod: "PROD", int: "INT", iint: "DINT",
     iiint: "TINT", oint: "OINT", bigcup: "UNION", bigcap: "INTER",
-    lim: "Lim"
+    lim: "lim"
 };
 const HWP_FUNCTIONS = new Set([
     "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos",
@@ -135,7 +135,7 @@ const HWP_SPACES = {",": "~", ":": "~~", ";": "~~~", "!": "", " ": "~",
     quad: "~~~~", qquad: "~~~~~~~~"};
 const HWP_ENVIRONMENTS = {
     matrix: "MATRIX", pmatrix: "PMATRIX", bmatrix: "BMATRIX",
-    vmatrix: "DMATRIX", cases: "CASES",
+    vmatrix: "DMATRIX", Bmatrix: "MATRIX", Vmatrix: "MATRIX", cases: "CASES",
     aligned: "", align: "", "align*": "", gathered: "",
     gather: "", "gather*": "", equation: "", "equation*": ""
 };
@@ -216,6 +216,7 @@ class LatexParser {
         this.text = text;
         this.i = 0;
         this.depth = 0;
+        this.warnings = new Set();
     }
 
     peek() { return this.text[this.i]; }
@@ -352,6 +353,8 @@ class LatexParser {
             }
             const content = this.readSequence({environment: env});
             const hwp = HWP_ENVIRONMENTS[env];
+            if (env === "Bmatrix") return keyword("LEFT { MATRIX {" + content + "} RIGHT }");
+            if (env === "Vmatrix") return keyword("LEFT ‖ MATRIX {" + content + "} RIGHT ‖");
             if (!hwp) return token(content);
             return keyword(hwp + " {" + content + "}");
         }
@@ -365,6 +368,22 @@ class LatexParser {
             return keyword(HWP_DECORATIONS[cmd] + " {" + this.readArgument() + "}");
         }
 
+        if (cmd === "lim") {
+            let result = "lim";
+            this.skipSpaces();
+            while (this.peek() === "_" || this.peek() === "^") {
+                const script = this.peek(); this.i++;
+                result += script + "{" + this.readArgument().replace(/→/g, " rarrow ").replace(/∞/g, "INF") + "}";
+                this.skipSpaces();
+            }
+            const saved = this.i;
+            if (this.peek() === "\\") {
+                const next = this.readCommand();
+                if (HWP_FRACTIONS.has(next)) return token(result + " {" + this.convertCommand(next).value + "}");
+                this.i = saved;
+            }
+            return token(result, {namedStart:true, needsBoundary:true});
+        }
         if (hasOwn(HWP_OPERATORS, cmd)) return keyword(HWP_OPERATORS[cmd]);
         if (HWP_FUNCTIONS.has(cmd)) return keyword(cmd);
 
@@ -387,7 +406,18 @@ class LatexParser {
             const plain = raw.replace(/\\([%$&_#{}])/g, "$1").replace(/\s+/g, "~");
             return token("{rm " + plain + "}");
         }
-        if (cmd === "mathbf" || cmd === "mathit" || cmd === "operatorname") {
+        if (cmd === "mid") return token("~ | ~");
+        if (cmd === "mathbb") {
+            const raw = this.readRawArgument();
+            const map = {R:"ℝ", N:"ℕ", Z:"ℤ", Q:"ℚ", C:"ℂ"};
+            if (hasOwn(map, raw)) return token(map[raw]);
+            this.warnings.add("지원하지 않는 mathbb 인수: " + raw);
+            return token("\\mathbb{" + raw + "}");
+        }
+        if (cmd === "mathbf" || cmd === "boldsymbol") {
+            return token("{" + (cmd === "mathbf" ? "rmbold " : "bold ") + this.readArgument() + "}");
+        }
+        if (cmd === "mathit" || cmd === "operatorname") {
             // 별도 HWP 서체 테스트 전에는 기존 내용 유지.
             return token(this.readArgument());
         }
@@ -402,6 +432,7 @@ class LatexParser {
         if (hasOwn(escaped, cmd)) return token(escaped[cmd]);
 
         // 미지원 제어어는 0.4와 동일하게 보존하여 잘못된 자동 치환 방지.
+        this.warnings.add("지원하지 않는 명령어: " + full);
         return token(full);
     }
 
@@ -473,10 +504,17 @@ function convertLatex(input) {
     return new LatexParser(normalizeMathInput(input)).readSequence();
 }
 
+function convertDetailed(input) {
+    const parser = new LatexParser(normalizeMathInput(input));
+    const code = parser.readSequence();
+    return {code, warnings: [...parser.warnings]};
+}
+
 const MathBridgeAPI = {
+    convertDetailed,
     latexToHwp: convertLatex,
     normalizeInput: normalizeMathInput,
-    getVersion: () => "0.5"
+    getVersion: () => "0.6"
 };
 
 if (typeof window !== "undefined") {
