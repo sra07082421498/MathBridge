@@ -121,14 +121,19 @@ footer {
 
 <header>
   <h1>MathBridge</h1>
-  <p>LaTeX → Hangul Equation Converter</p>
+  <p>LaTeX ↔ Hangul Equation Converter · v0.7</p>
   <p class="academy-brand">Seoul Robot Academy | 서울로봇학원</p>
 </header>
 
 <div class="container">
 
   <div class="panel">
-    <h2>① LaTeX 입력</h2>
+    <label for="direction">변환 방향</label>
+    <select id="direction" onchange="changeDirection()" style="padding:10px;margin:8px">
+      <option value="forward">LaTeX → 한글</option>
+      <option value="reverse">한글 → LaTeX</option>
+    </select><button onclick="swapDirection()">⇄ 방향 전환</button>
+    <h2 id="inputTitle">① LaTeX 입력</h2>
 
     <textarea id="latexInput"
       placeholder="LaTeX 수식을 입력하세요."></textarea>
@@ -145,7 +150,7 @@ footer {
   </div>
 
   <div class="panel">
-    <h2>③ 한글 수식 입력기 코드</h2>
+    <h2 id="outputTitle">③ 한글 수식 입력기 코드</h2>
 
     <textarea id="hwpOutput"
       class="output"
@@ -153,17 +158,18 @@ footer {
       readonly></textarea>
 
     <p id="conversionStatus" role="status" style="white-space:pre-wrap;color:#8a4b00"></p>
-    <button onclick="copyHwp()">한글 수식 코드 복사</button>
+    <button id="copyButton" onclick="copyHwp()">한글 수식 코드 복사</button>
   </div>
 
 
 </div>
 
 <footer>
-  MathBridge · Free LaTeX to Hangul Equation Converter<br>
+  MathBridge · Free Bidirectional Equation Converter<br>
   제작 및 운영: Seoul Robot Academy (서울로봇학원)
 </footer>
 <script src="js/converter.js?v=0.6.0"></script>
+<script src="js/reverse.js?v=0.7.0"></script>
 <script>
 let previewRequest = 0;
 let previewQueue = Promise.resolve();
@@ -172,12 +178,14 @@ function convert() {
   const latex = document.getElementById("latexInput").value;
   const preview = document.getElementById("preview");
   const output = document.getElementById("hwpOutput");
-  const source = MathBridgeConverter.normalizeInput(latex);
+  const reverse = document.getElementById("direction").value === "reverse";
+  let source = reverse ? "" : MathBridgeConverter.normalizeInput(latex);
   const request = ++previewRequest;
 
   // 미리보기 오류와 HWP 변환 오류를 서로 분리
   try {
-    const result = MathBridgeConverter.convertDetailed(latex);
+    const result = reverse ? MathBridgeReverse.convertDetailed(latex) : MathBridgeConverter.convertDetailed(latex);
+    if (reverse) source = result.code;
     output.value = result.code;
     document.getElementById("conversionStatus").textContent = result.warnings.join("\n");
   } catch (error) {
@@ -217,6 +225,22 @@ function convert() {
   });
 }
 
+function changeDirection() {
+  const reverse = document.getElementById("direction").value === "reverse";
+  document.getElementById("inputTitle").textContent = reverse ? "① 한글 수식 입력기 코드" : "① LaTeX 입력";
+  document.getElementById("outputTitle").textContent = reverse ? "③ LaTeX 코드" : "③ 한글 수식 입력기 코드";
+  document.getElementById("latexInput").placeholder = reverse ? "한글 수식 편집기 아래쪽의 코드를 붙여넣으세요." : "LaTeX 수식을 입력하세요.";
+  document.getElementById("hwpOutput").placeholder = reverse ? "변환된 LaTeX 코드" : "변환된 한글 수식 코드";
+  document.getElementById("copyButton").textContent = reverse ? "LaTeX 코드 복사" : "한글 수식 코드 복사";
+  clearAll();
+}
+function swapDirection() {
+  const value = document.getElementById("hwpOutput").value;
+  const d = document.getElementById("direction");
+  d.value = d.value === "forward" ? "reverse" : "forward";
+  changeDirection();
+  if(value){document.getElementById("latexInput").value=value;convert();}
+}
 function copyHwp() {
   const output = document.getElementById("hwpOutput");
 
