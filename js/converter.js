@@ -1,5 +1,5 @@
 // ==========================================
-// MathBridge 0.4
+// MathBridge 0.5
 // LaTeX to Hangul Equation Converter
 // ==========================================
 
@@ -112,528 +112,376 @@ const HWP_SYMBOLS = {
     "\\Omega": "OMEGA"
 };
 
+// 2. 명령어 사전 — 기존 0.4 규칙 유지 및 검증된 명령어 추가
+const HWP_FRACTIONS = new Set(["frac", "dfrac", "tfrac"]);
+const HWP_BINOMIALS = new Set(["binom", "dbinom", "tbinom"]);
+const HWP_DECORATIONS = {
+    hat: "HAT", bar: "BAR", overline: "BAR",
+    overrightarrow: "VEC",
+    tilde: "TILDE", dot: "DOT", ddot: "DDOT",
+    check: "CHECK", acute: "ACUTE", grave: "GRAVE", underline: "UNDER"
+};
+const HWP_OPERATORS = {
+    sum: "SUM", prod: "PROD", int: "INT", iint: "DINT",
+    iiint: "TINT", oint: "OINT", bigcup: "UNION", bigcap: "INTER",
+    lim: "Lim"
+};
+const HWP_FUNCTIONS = new Set([
+    "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos",
+    "arctan", "sinh", "cosh", "tanh", "coth", "log", "ln", "lg",
+    "exp", "max", "min", "sup", "inf", "det", "dim", "ker", "gcd"
+]);
+const HWP_SPACES = {",": "~", ":": "~~", ";": "~~~", "!": "", " ": "~",
+    quad: "~~~~", qquad: "~~~~~~~~"};
+const HWP_ENVIRONMENTS = {
+    matrix: "MATRIX", pmatrix: "PMATRIX", bmatrix: "BMATRIX",
+    vmatrix: "DMATRIX", cases: "CASES",
+    aligned: "", align: "", "align*": "", gathered: "",
+    gather: "", "gather*": "", equation: "", "equation*": ""
+};
+const HWP_FIXED_SIZES = new Set([
+    "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr",
+    "biggl", "biggr", "Biggl", "Biggr"
+]);
+const HWP_DISPLAY_STYLES = new Set([
+    "displaystyle", "textstyle", "scriptstyle", "scriptscriptstyle",
+    "limits", "nolimits"
+]);
+const HWP_DELIMITERS = {
+    "{": "{", "}": "}", lbrace: "{", rbrace: "}",
+    lvert: "|", rvert: "|", vert: "|",
+    "|": "‖", lVert: "‖", rVert: "‖", Vert: "‖",
+    langle: "⟨", rangle: "⟩",
+    lfloor: "⌊", rfloor: "⌋", lceil: "⌈", rceil: "⌉"
+};
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const isLetter = (c) => typeof c === "string" && /^[A-Za-z]$/.test(c);
+const isSpace = (c) => typeof c === "string" && /^\s$/.test(c);
+const startsWord = (s) => /^[A-Za-z0-9]/.test(s);
+const endsWord = (s) => /[A-Za-z0-9]$/.test(s);
 
-// ==========================================
-// 2. 그룹 분석
-// ==========================================
-
-function readGroup(text, start) {
-
-    if (text[start] !== "{") {
-        return {
-            value: text[start] || "",
-            end: start + 1
-        };
-    }
-
-    let depth = 1;
-    let i = start + 1;
-
-    while (i < text.length && depth > 0) {
-
-        if (text[i] === "\\") {
-            i += 2;
-            continue;
+// 3. 입력 양쪽의 LaTeX 수식 구분자 제거
+function normalizeMathInput(input) {
+    let text = String(input ?? "").trim();
+    const wrappers = [["\\[", "\\]"], ["\\(", "\\)"], ["$$", "$$"], ["$", "$"]];
+    for (const [left, right] of wrappers) {
+        if (text.length >= left.length + right.length &&
+            text.startsWith(left) && text.endsWith(right)) {
+            // 여러 개의 독립된 수식은 하나의 수식으로 간주하지 않음.
+            const body = text.slice(left.length, -right.length);
+            if (!body.includes(left) && !body.includes(right)) text = body.trim();
+            break;
         }
+    }
+    return text;
+}
 
-        if (text[i] === "{") depth++;
-        if (text[i] === "}") depth--;
+// 4. 수식 출력 조립기 — HWP 키워드/첨자와 다음 토큰 사이의 경계를 보존
+function token(value, options = {}) {
+    return { value, namedStart: false, needsBoundary: false, ...options };
+}
+function keyword(value) {
+    return token(value, {namedStart: true, needsBoundary: endsWord(value)});
+}
+class HwpOutput {
+    constructor() {
+        this.value = "";
+        this.needsBoundary = false;
+    }
+    add(piece) {
+        if (!piece || !piece.value) return;
+        if (piece.value === " ") {
+            if (this.value && !this.value.endsWith(" ")) this.value += " ";
+            this.needsBoundary = false;
+            return;
+        }
+        if (startsWord(piece.value) &&
+            (this.needsBoundary || (piece.namedStart && (endsWord(this.value) || this.value.endsWith("}"))))) {
+            if (this.value && !this.value.endsWith(" ")) this.value += " ";
+        }
+        if (this.value.endsWith(" ") && piece.value.startsWith(" ")) {
+            piece = {...piece, value: piece.value.trimStart()};
+        }
+        this.value += piece.value;
+        this.needsBoundary = piece.needsBoundary;
+    }
+    toString() {
+        return this.value.trim();
+    }
+}
 
-        i++;
+// 5. 재귀 파서 — 중첩 인수와 begin/end 환경을 같은 규칙으로 변환
+class LatexParser {
+    constructor(text) {
+        this.text = text;
+        this.i = 0;
+        this.depth = 0;
     }
 
-    if (depth !== 0) {
+    peek() { return this.text[this.i]; }
+    skipSpaces() {
+        while (isSpace(this.peek())) this.i++;
+    }
+
+    readCommand() {
+        this.i++; // 백슬래시
+        if (this.i >= this.text.length) throw new Error("백슬래시 뒤에 명령어가 없습니다.");
+        const start = this.i;
+        if (isLetter(this.peek())) {
+            while (isLetter(this.peek())) this.i++;
+        } else {
+            this.i++;
+        }
+        return this.text.slice(start, this.i);
+    }
+
+    // 환경 이름 또는 일반 문자에 사용하는 원문 인수 읽기
+    readRawArgument() {
+        this.skipSpaces();
+        if (this.peek() !== "{") {
+            if (this.i >= this.text.length || this.peek() === "}") {
+                throw new Error("명령어 인수가 누락되었습니다.");
+            }
+            if (this.peek() === "\\") return "\\" + this.readCommand();
+            const value = String.fromCodePoint(this.text.codePointAt(this.i));
+            this.i += value.length;
+            return value;
+        }
+        this.i++;
+        const start = this.i;
+        let depth = 1;
+        while (this.i < this.text.length) {
+            const c = this.peek();
+            if (c === "\\") {
+                this.readCommand(); // 이스케이프된 중괄호는 그룹 경계가 아님
+                continue;
+            }
+            this.i++;
+            if (c === "{") depth++;
+            if (c === "}" && --depth === 0) {
+                return this.text.slice(start, this.i - 1);
+            }
+        }
         throw new Error("중괄호가 닫히지 않았습니다.");
     }
 
-    return {
-        value: text.slice(start + 1, i - 1),
-        end: i
-    };
-}
-
-
-// ==========================================
-// 3. 인수 분석
-// ==========================================
-
-function readArgument(text, start) {
-
-    while (/\s/.test(text[start] || "")) {
-        start++;
+    readArgument() {
+        this.skipSpaces();
+        const c = this.peek();
+        if (c === "{") {
+            this.i++;
+            return this.readSequence({brace: true});
+        }
+        if (c === "\\") {
+            const cmd = this.readCommand();
+            if (cmd === "end" || cmd === "\\") throw new Error("수식 인수가 누락되었습니다.");
+            return this.convertCommand(cmd).value.trim();
+        }
+        if (c === undefined || c === "}" || c === "^" || c === "_" || c === "&") {
+            throw new Error("수식 인수가 누락되었습니다.");
+        }
+        const value = String.fromCodePoint(this.text.codePointAt(this.i));
+        this.i += value.length;
+        return value;
     }
 
-    if (text[start] === "{") {
-        return readGroup(text, start);
+    // \sqrt[n]{x}에서 그룹 내부의 ]는 닫는 괄호로 처리하지 않음.
+    readOptionalBracket() {
+        this.skipSpaces();
+        if (this.peek() !== "[") return null;
+        this.i++;
+        return this.readSequence({bracket: true});
     }
 
-    if (text[start] === "\\") {
+    readEnvironmentName() {
+        this.skipSpaces();
+        if (this.peek() !== "{") throw new Error("환경 이름은 중괄호로 묶어야 합니다.");
+        const env = this.readRawArgument().trim();
+        if (!/^[A-Za-z]+\*?$/.test(env)) throw new Error("잘못된 환경 이름: " + env);
+        return env;
+    }
 
-        let end = start + 1;
+    readDelimiter() {
+        this.skipSpaces();
+        const c = this.peek();
+        if (c === undefined) throw new Error("괄호 기호가 누락되었습니다.");
+        if (c === "\\") {
+            const name = this.readCommand();
+            if (!hasOwn(HWP_DELIMITERS, name)) throw new Error("지원하지 않는 괄호: \\" + name);
+            return HWP_DELIMITERS[name];
+        }
+        if (!"()[]|.{}".includes(c)) throw new Error("지원하지 않는 괄호: " + c);
+        this.i++;
+        return c;
+    }
 
-        while (/[a-zA-Z]/.test(text[end] || "")) {
-            end++;
+    convertCommand(cmd) {
+        if (cmd === "\\") {
+            // 행 구분; 선택적인 행 간격 [길이]는 HWP에서 생략
+            const saved = this.i;
+            if (this.readOptionalBracket() === null) this.i = saved;
+            return token("#");
         }
 
-        return {
-            value: text.slice(start, end),
-            end: end
-        };
-    }
+        if (hasOwn(HWP_SPACES, cmd)) return token(HWP_SPACES[cmd]);
 
-    return {
-        value: text[start] || "",
-        end: start + 1
-    };
-}
-
-
-// ==========================================
-// 4. LaTeX 변환 엔진
-// ==========================================
-
-function convertLatex(text) {
-
-    let result = "";
-    let i = 0;
-
-    while (i < text.length) {
-
-        const char = text[i];
-
-
-        // ----------------------------------
-        // 일반 공백
-        // ----------------------------------
-
-        if (/\s/.test(char)) {
-
-            result += " ";
-            i++;
-
-            continue;
+        if (HWP_FRACTIONS.has(cmd)) {
+            const numerator = this.readArgument();
+            const denominator = this.readArgument();
+            return token("{" + numerator + "} over {" + denominator + "}");
         }
 
+        if (cmd === "sqrt") {
+            const degree = this.readOptionalBracket();
+            const radicand = this.readArgument();
+            return degree === null
+                ? keyword("sqrt{" + radicand + "}")
+                : keyword("root " + degree + " of {" + radicand + "}");
+        }
 
-        // ----------------------------------
-        // 백슬래시 명령어
-        // ----------------------------------
+        if (HWP_BINOMIALS.has(cmd)) {
+            const upper = this.readArgument();
+            const lower = this.readArgument();
+            return keyword("LEFT ( pile {" + upper + " # " + lower + "} RIGHT )");
+        }
 
-        if (char === "\\") {
+        if (cmd === "begin") {
+            const env = this.readEnvironmentName();
+            if (!hasOwn(HWP_ENVIRONMENTS, env)) {
+                throw new Error("아직 지원하지 않는 LaTeX 환경: " + env);
+            }
+            const content = this.readSequence({environment: env});
+            const hwp = HWP_ENVIRONMENTS[env];
+            if (!hwp) return token(content);
+            return keyword(hwp + " {" + content + "}");
+        }
 
+        if (cmd === "vec") {
+            // 0.4에서 정상 동작한 짧은 벡터 출력 유지
+            return keyword("vec{" + this.readArgument() + "}");
+        }
 
-            // 줄바꿈
-            if (text.slice(i, i + 2) === "\\\\") {
+        if (hasOwn(HWP_DECORATIONS, cmd)) {
+            return keyword(HWP_DECORATIONS[cmd] + " {" + this.readArgument() + "}");
+        }
 
-                result += "#";
-                i += 2;
+        if (hasOwn(HWP_OPERATORS, cmd)) return keyword(HWP_OPERATORS[cmd]);
+        if (HWP_FUNCTIONS.has(cmd)) return keyword(cmd);
 
+        if (cmd === "left") {
+            const delim = this.readDelimiter();
+            return token("LEFT " + delim + " ", {namedStart: true});
+        }
+        if (cmd === "right") {
+            return token(" RIGHT " + this.readDelimiter());
+        }
+
+        if (HWP_FIXED_SIZES.has(cmd) || HWP_DISPLAY_STYLES.has(cmd)) return token("");
+
+        if (cmd === "mathrm") {
+            return token("{rm " + this.readArgument() + "}");
+        }
+        if (cmd === "text") {
+            // 일반 문자열은 수식 변수 대신 로마체로 출력.
+            const raw = this.readRawArgument();
+            const plain = raw.replace(/\\([%$&_#{}])/g, "$1").replace(/\s+/g, "~");
+            return token("{rm " + plain + "}");
+        }
+        if (cmd === "mathbf" || cmd === "mathit" || cmd === "operatorname") {
+            // 별도 HWP 서체 테스트 전에는 기존 내용 유지.
+            return token(this.readArgument());
+        }
+
+        const full = "\\" + cmd;
+        if (hasOwn(HWP_SYMBOLS, full)) {
+            const value = HWP_SYMBOLS[full];
+            return startsWord(value) ? keyword(value) : token(value);
+        }
+
+        const escaped = {"{":"{", "}":"}", "%":"%", "$":"$", "#":"#", "&":"&", "_":"_"};
+        if (hasOwn(escaped, cmd)) return token(escaped[cmd]);
+
+        // 미지원 제어어는 0.4와 동일하게 보존하여 잘못된 자동 치환 방지.
+        return token(full);
+    }
+
+    readSequence(stop = {}) {
+        if (++this.depth > 200) throw new Error("수식 중첩이 너무 깊습니다.");
+        const out = new HwpOutput();
+        const finish = () => { this.depth--; return out.toString(); };
+
+        while (this.i < this.text.length) {
+            const c = this.peek();
+
+            if (c === "}" && stop.brace) {
+                this.i++;
+                return finish();
+            }
+            if (c === "]" && stop.bracket) {
+                this.i++;
+                return finish();
+            }
+            if (c === "}") throw new Error("짝이 맞지 않는 중괄호가 있습니다.");
+
+            if (isSpace(c)) {
+                out.add(token(" "));
+                this.i++;
                 continue;
             }
-            
-            // LaTeX 간격 명령
-            const spacingMap = {
-                ",": "~",
-                ":": "~~",
-                ";": "~~~",
-                "!": ""
-            };
-            
-            const nextChar = text[i + 1];
-            
-            if (Object.prototype.hasOwnProperty.call(spacingMap, nextChar)) {
-            
-                result += spacingMap[nextChar];
-            
-                i += 2;
-            
-                continue;
-            }
 
-
-            // ----------------------------------
-            // 명령어 이름 분석
-            // ----------------------------------
-
-            let j = i + 1;
-
-            while (/[a-zA-Z]/.test(text[j] || "")) {
-                j++;
-            }
-
-            const command = text.slice(i, j);
-
-
-            // ----------------------------------
-            // 분수
-            // ----------------------------------
-
-            if ([
-                "\\frac",
-                "\\dfrac",
-                "\\tfrac"
-            ].includes(command)) {
-
-                const numerator = readArgument(text, j);
-
-                const denominator = readArgument(
-                    text,
-                    numerator.end
-                );
-
-                result += "{"
-                    + convertLatex(numerator.value)
-                    + "} over {"
-                    + convertLatex(denominator.value)
-                    + "}";
-
-                i = denominator.end;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 제곱근 및 거듭제곱근
-            // ----------------------------------
-
-            if (command === "\\sqrt") {
-
-                let pos = j;
-                let degree = null;
-
-                if (text[pos] === "[") {
-
-                    const end = text.indexOf("]", pos);
-
-                    if (end === -1) {
-                        throw new Error("루트 차수 오류");
+            if (c === "\\") {
+                const cmd = this.readCommand();
+                if (cmd === "end") {
+                    const env = this.readEnvironmentName();
+                    if (env !== stop.environment) {
+                        throw new Error("환경 시작/종료 불일치: " + (stop.environment || "없음") + " / " + env);
                     }
-
-                    degree = text.slice(pos + 1, end);
-
-                    pos = end + 1;
+                    return finish();
                 }
-
-                const group = readArgument(text, pos);
-
-                if (degree !== null) {
-
-                    result += "root "
-                        + convertLatex(degree)
-                        + " of {"
-                        + convertLatex(group.value)
-                        + "}";
-
-                } else {
-
-                    result += "sqrt{"
-                        + convertLatex(group.value)
-                        + "}";
-                }
-
-                i = group.end;
-
+                out.add(this.convertCommand(cmd));
                 continue;
             }
 
-
-            // ----------------------------------
-            // 벡터
-            // ----------------------------------
-
-            if (command === "\\vec") {
-
-                const group = readArgument(text, j);
-
-                if (/[a-zA-Z0-9}]$/.test(result)) {
-                    result += " ";
-                }
-
-                result += "vec{"
-                    + convertLatex(group.value)
-                    + "}";
-
-                i = group.end;
-
+            if (c === "{" ) {
+                this.i++;
+                out.add(token("{" + this.readSequence({brace: true}) + "}"));
                 continue;
             }
 
-
-            // ----------------------------------
-            // 장식 기호
-            // ----------------------------------
-
-            const decorations = {
-
-                "\\hat": "HAT",
-                "\\bar": "BAR",
-                "\\tilde": "TILDE",
-                "\\dot": "DOT",
-                "\\ddot": "DDOT",
-                "\\check": "CHECK",
-                "\\acute": "ACUTE",
-                "\\grave": "GRAVE",
-                "\\underline": "UNDER"
-            };
-
-            if (decorations[command]) {
-
-                const group = readArgument(text, j);
-
-                result += decorations[command]
-                    + " {"
-                    + convertLatex(group.value)
-                    + "}";
-
-                i = group.end;
-
+            if (c === "^" || c === "_") {
+                this.i++;
+                // LaTeX의 단일 토큰/그룹 모두 HWP에서 중괄호로 경계를 고정.
+                out.add(token(c + "{" + this.readArgument() + "}", {needsBoundary: true}));
                 continue;
             }
 
-
-            // ----------------------------------
-            // 적분 및 합
-            // ----------------------------------
-
-            const operators = {
-
-                "\\sum": "SUM",
-                "\\prod": "PROD",
-                "\\int": "INT",
-                "\\iint": "DINT",
-                "\\iiint": "TINT",
-                "\\oint": "OINT",
-                "\\bigcup": "UNION",
-                "\\bigcap": "INTER"
-            };
-
-            if (operators[command]) {
-
-                result += operators[command];
-
-                i = j;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 극한
-            // ----------------------------------
-
-            if (command === "\\lim") {
-
-                result += "Lim";
-
-                i = j;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 함수
-            // ----------------------------------
-
-            const functions = [
-
-                "\\sin", "\\cos", "\\tan",
-                "\\cot", "\\sec", "\\csc",
-
-                "\\arcsin", "\\arccos", "\\arctan",
-
-                "\\sinh", "\\cosh", "\\tanh",
-                "\\coth",
-
-                "\\log", "\\ln", "\\lg",
-                "\\exp",
-
-                "\\max", "\\min",
-                "\\sup", "\\inf",
-
-                "\\det", "\\dim",
-                "\\ker", "\\gcd"
-            ];
-
-            if (functions.includes(command)) {
-
-                result += command.slice(1);
-
-                i = j;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 넓은 공백
-            // ----------------------------------
-
-            const spaces = {
-
-                "\\quad": "~~~~",
-                "\\qquad": "~~~~~~~~"
-            };
-
-            if (
-                Object.prototype.hasOwnProperty.call(
-                    spaces,
-                    command
-                )
-            ) {
-
-                result += spaces[command];
-
-                i = j;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 크기 지정 명령
-            // ----------------------------------
-
-            if ([
-
-                "\\left",
-                "\\right",
-                "\\big",
-                "\\Big",
-                "\\bigg",
-                "\\Bigg"
-
-            ].includes(command)) {
-
-                i = j;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 텍스트 명령
-            // ----------------------------------
-
-            if ([
-
-                "\\text",
-                "\\mathrm",
-                "\\mathbf",
-                "\\mathit",
-                "\\operatorname"
-
-            ].includes(command)) {
-
-                const group = readArgument(text, j);
-
-                result += group.value;
-
-                i = group.end;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 기호 사전
-            // ----------------------------------
-
-            if (
-                Object.prototype.hasOwnProperty.call(
-                    HWP_SYMBOLS,
-                    command
-                )
-            ) {
-
-                result += HWP_SYMBOLS[command];
-
-                i = j;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 특수문자
-            // ----------------------------------
-
-            if (j === i + 1) {
-
-                const escaped = {
-
-                    "{": "{",
-                    "}": "}",
-                    "%": "%",
-                    "$": "$",
-                    "#": "#",
-                    "&": "&",
-                    "_": "_"
-                };
-
-                result += escaped[text[j]] ?? text[j];
-
-                i = j + 1;
-
-                continue;
-            }
-
-
-            // ----------------------------------
-            // 미지원 명령어
-            // ----------------------------------
-
-            result += command;
-
-            i = j;
-
-            continue;
+            // 열 구분자 &는 유지; 행 구분자 \\는 convertCommand에서 # 처리.
+            const value = String.fromCodePoint(this.text.codePointAt(this.i));
+            this.i += value.length;
+            out.add(token(value));
         }
 
-
-        // ----------------------------------
-        // 중괄호
-        // ----------------------------------
-
-        if (char === "{") {
-
-            const group = readGroup(text, i);
-
-            result += "{"
-                + convertLatex(group.value)
-                + "}";
-
-            i = group.end;
-
-            continue;
-        }
-
-
-        // ----------------------------------
-        // 일반 문자
-        // ----------------------------------
-
-        result += char;
-
-        i++;
+        if (stop.brace) throw new Error("중괄호가 닫히지 않았습니다.");
+        if (stop.bracket) throw new Error("대괄호가 닫히지 않았습니다.");
+        if (stop.environment) throw new Error("환경이 닫히지 않았습니다: " + stop.environment);
+        return finish();
     }
-
-
-    return result;
 }
 
+// 6. 기존 브라우저 외부 API 유지
+function convertLatex(input) {
+    return new LatexParser(normalizeMathInput(input)).readSequence();
+}
 
-// ==========================================
-// 5. 외부 연결
-// ==========================================
-
-window.MathBridgeConverter = {
-
+const MathBridgeAPI = {
     latexToHwp: convertLatex,
-
-    getVersion: function() {
-        return "0.4";
-    }
-
+    normalizeInput: normalizeMathInput,
+    getVersion: () => "0.5"
 };
+
+if (typeof window !== "undefined") {
+    window.MathBridgeConverter = MathBridgeAPI;
+}
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = MathBridgeAPI;
+}
