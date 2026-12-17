@@ -1,5 +1,5 @@
 // ==========================================
-// MathBridge 0.6
+// MathBridge 0.7.2
 // LaTeX to Hangul Equation Converter
 // ==========================================
 
@@ -9,6 +9,14 @@
 // ==========================================
 
 const HWP_SYMBOLS = {
+
+    // 생략 기호 및 원형 연산자 (한컴 수식 기호 명령어)
+    "\\cdots": "cdots",
+    "\\ldots": "LDOTS",
+    "\\vdots": "VDOTS",
+    "\\ddots": "DDOTS",
+    "\\dots": "LDOTS",
+    "\\circ": "CIRC",
 
     // 연산 기호
     "\\pm": "+-",
@@ -110,6 +118,12 @@ const HWP_SYMBOLS = {
     "\\Phi": "PHI",
     "\\Psi": "PSI",
     "\\Omega": "OMEGA"
+};
+
+// 유니코드로 붙여넣은 동일 기호도 지원
+const HWP_UNICODE_SYMBOLS = {
+    "⋯": "cdots", "…": "LDOTS", "⋮": "VDOTS", "⋱": "DDOTS",
+    "°": "DEG", "∘": "CIRC"
 };
 
 // 2. 명령어 사전 — 기존 0.4 규칙 유지 및 검증된 명령어 추가
@@ -283,7 +297,7 @@ class LatexParser {
         }
         const value = String.fromCodePoint(this.text.codePointAt(this.i));
         this.i += value.length;
-        return value;
+        return HWP_UNICODE_SYMBOLS[value] ?? value;
     }
 
     // \sqrt[n]{x}에서 그룹 내부의 ]는 닫는 괄호로 처리하지 않음.
@@ -482,14 +496,20 @@ class LatexParser {
             if (c === "^" || c === "_") {
                 this.i++;
                 // LaTeX의 단일 토큰/그룹 모두 HWP에서 중괄호로 경계를 고정.
-                out.add(token(c + "{" + this.readArgument() + "}", {needsBoundary: true}));
+                const argument = this.readArgument();
+                // 윗첨자 원(\circ)은 각도의 도 기호이며 CIRC 연산자와 다름.
+                if (c === "^" && (argument === "CIRC" || argument === "DEG")) {
+                    out.add(keyword("DEG"));
+                } else {
+                    out.add(token(c + "{" + argument + "}", {needsBoundary: true}));
+                }
                 continue;
             }
 
             // 열 구분자 &는 유지; 행 구분자 \\는 convertCommand에서 # 처리.
             const value = String.fromCodePoint(this.text.codePointAt(this.i));
             this.i += value.length;
-            out.add(token(value));
+            out.add(hasOwn(HWP_UNICODE_SYMBOLS, value) ? keyword(HWP_UNICODE_SYMBOLS[value]) : token(value));
         }
 
         if (stop.brace) throw new Error("중괄호가 닫히지 않았습니다.");
@@ -514,7 +534,7 @@ const MathBridgeAPI = {
     convertDetailed,
     latexToHwp: convertLatex,
     normalizeInput: normalizeMathInput,
-    getVersion: () => "0.6"
+    getVersion: () => "0.7.2"
 };
 
 if (typeof window !== "undefined") {
