@@ -1,5 +1,5 @@
 // ==========================================
-// MathBridge 0.7.2
+// MathBridge 0.7.3
 // LaTeX to Hangul Equation Converter
 // ==========================================
 
@@ -17,6 +17,8 @@ const HWP_SYMBOLS = {
     "\\ddots": "DDOTS",
     "\\dots": "LDOTS",
     "\\circ": "CIRC",
+
+    "\\prime": "prime",
 
     // 연산 기호
     "\\pm": "+-",
@@ -123,8 +125,12 @@ const HWP_SYMBOLS = {
 // 유니코드로 붙여넣은 동일 기호도 지원
 const HWP_UNICODE_SYMBOLS = {
     "⋯": "cdots", "…": "LDOTS", "⋮": "VDOTS", "⋱": "DDOTS",
-    "°": "DEG", "∘": "CIRC"
+    "°": "DEG", "∘": "CIRC",
+    "'": "prime", "′": "prime", "″": "prime prime", "‴": "prime prime prime",
+    ...{"ϵ": "epsilon", "ε": "varepsilon", "ϕ": "phi", "φ": "varphi", "π": "pi", "Φ": "PHI", "Π": "PI", "𝜖": "epsilon", "𝜀": "varepsilon", "𝚷": "{bold PI}", "𝚽": "{bold PHI}", "𝛆": "{bold varepsilon}", "𝛑": "{bold pi}", "𝛗": "{bold varphi}", "𝛜": "{bold epsilon}", "𝛟": "{bold phi}", "𝛡": "{bold pi}", "𝛱": "PI", "𝛷": "PHI", "𝜋": "pi", "𝜑": "varphi", "𝜙": "phi", "𝜛": "pi", "𝜫": "{bold PI}", "𝜱": "{bold PHI}", "𝜺": "{bold varepsilon}", "𝝅": "{bold pi}", "𝝋": "{bold varphi}", "𝝐": "{bold epsilon}", "𝝓": "{bold phi}", "𝝕": "{bold pi}", "𝝥": "{bold PI}", "𝝫": "{bold PHI}", "𝝴": "{bold varepsilon}", "𝝿": "{bold pi}", "𝞅": "{bold varphi}", "𝞊": "{bold epsilon}", "𝞍": "{bold phi}", "𝞏": "{bold pi}", "𝞟": "{bold PI}", "𝞥": "{bold PHI}", "𝞮": "{bold varepsilon}", "𝞹": "{bold pi}", "𝞿": "{bold varphi}", "𝟄": "{bold epsilon}", "𝟇": "{bold phi}", "𝟉": "{bold pi}"}
 };
+
+const HWP_SCRIPT_LETTERS = {"A": "𝒜", "B": "ℬ", "C": "𝒞", "D": "𝒟", "E": "ℰ", "F": "ℱ", "G": "𝒢", "H": "ℋ", "I": "ℐ", "J": "𝒥", "K": "𝒦", "L": "ℒ", "M": "ℳ", "N": "𝒩", "O": "𝒪", "P": "𝒫", "Q": "𝒬", "R": "ℛ", "S": "𝒮", "T": "𝒯", "U": "𝒰", "V": "𝒱", "W": "𝒲", "X": "𝒳", "Y": "𝒴", "Z": "𝒵"};
 
 // 2. 명령어 사전 — 기존 0.4 규칙 유지 및 검증된 명령어 추가
 const HWP_FRACTIONS = new Set(["frac", "dfrac", "tfrac"]);
@@ -137,7 +143,7 @@ const HWP_DECORATIONS = {
 };
 const HWP_OPERATORS = {
     sum: "SUM", prod: "PROD", int: "INT", iint: "DINT",
-    iiint: "TINT", oint: "OINT", bigcup: "UNION", bigcap: "INTER",
+    iiint: "TINT", oint: "OINT", oiint: "∯", oiiint: "∰", bigcup: "UNION", bigcap: "INTER",
     lim: "lim"
 };
 const HWP_FUNCTIONS = new Set([
@@ -398,7 +404,10 @@ class LatexParser {
             }
             return token(result, {namedStart:true, needsBoundary:true});
         }
-        if (hasOwn(HWP_OPERATORS, cmd)) return keyword(HWP_OPERATORS[cmd]);
+        if (hasOwn(HWP_OPERATORS, cmd)) {
+            const operator = HWP_OPERATORS[cmd];
+            return startsWord(operator) ? keyword(operator) : token(operator);
+        }
         if (HWP_FUNCTIONS.has(cmd)) return keyword(cmd);
 
         if (cmd === "left") {
@@ -428,7 +437,13 @@ class LatexParser {
             this.warnings.add("지원하지 않는 mathbb 인수: " + raw);
             return token("\\mathbb{" + raw + "}");
         }
-        if (cmd === "mathbf" || cmd === "boldsymbol") {
+        if (cmd === "mathcal") {
+            const raw = this.readRawArgument();
+            if (/^[A-Z]+$/.test(raw)) return token([...raw].map(c => HWP_SCRIPT_LETTERS[c]).join(""));
+            this.warnings.add("지원하지 않는 mathcal 인수: " + raw);
+            return token("\\mathcal{" + raw + "}");
+        }
+        if (cmd === "mathbf" || cmd === "boldsymbol" || cmd === "bm") {
             return token("{" + (cmd === "mathbf" ? "rmbold " : "bold ") + this.readArgument() + "}");
         }
         if (cmd === "mathit" || cmd === "operatorname") {
@@ -500,6 +515,9 @@ class LatexParser {
                 // 윗첨자 원(\circ)은 각도의 도 기호이며 CIRC 연산자와 다름.
                 if (c === "^" && (argument === "CIRC" || argument === "DEG")) {
                     out.add(keyword("DEG"));
+                } else if (c === "^" && /^prime(?: prime)*$/.test(argument)) {
+                    // prime 자체가 윗첨자처럼 렌더링되므로 이중 윗첨자 방지.
+                    out.add(keyword(argument));
                 } else {
                     out.add(token(c + "{" + argument + "}", {needsBoundary: true}));
                 }
@@ -534,7 +552,7 @@ const MathBridgeAPI = {
     convertDetailed,
     latexToHwp: convertLatex,
     normalizeInput: normalizeMathInput,
-    getVersion: () => "0.7.2"
+    getVersion: () => "0.7.3"
 };
 
 if (typeof window !== "undefined") {
