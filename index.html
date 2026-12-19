@@ -9,6 +9,11 @@
 <script>
 window.MathJax = {
   tex: {
+    macros: {
+      oiint: "\\mathop{∯}\\nolimits",
+      oiiint: "\\mathop{∰}\\nolimits",
+      bm: ["\\boldsymbol{#1}", 1]
+    },
     inlineMath: [['\\(', '\\)']],
     displayMath: [['\\[', '\\]']]
   },
@@ -121,7 +126,7 @@ footer {
 
 <header>
   <h1>MathBridge</h1>
-  <p>LaTeX ↔ Hangul Equation Converter · v0.7.2</p>
+  <p>LaTeX ↔ Hangul Equation Converter · v0.7.3</p>
   <p class="academy-brand">Seoul Robot Academy | 서울로봇학원</p>
 </header>
 
@@ -168,8 +173,8 @@ footer {
   MathBridge · Free Bidirectional Equation Converter<br>
   제작 및 운영: Seoul Robot Academy (서울로봇학원)
 </footer>
-<script src="js/converter.js?v=0.7.2"></script>
-<script src="js/reverse.js?v=0.7.2"></script>
+<script src="js/converter.js?v=0.7.3"></script>
+<script src="js/reverse.js?v=0.7.3"></script>
 <script>
 let previewRequest = 0;
 let previewQueue = Promise.resolve();
