@@ -1,5 +1,5 @@
 // ==========================================
-// MathBridge 0.7.3
+// MathBridge 0.7.4
 // LaTeX to Hangul Equation Converter
 // ==========================================
 
@@ -39,7 +39,7 @@ const HWP_SYMBOLS = {
     "\\propto": "propto",
 
     // 집합 기호
-    "\\in": "in",
+    "\\in": "IN",
     "\\notin": "notin",
     "\\subset": "⊂",
     "\\supset": "⊃",
@@ -151,7 +151,7 @@ const HWP_FUNCTIONS = new Set([
     "arctan", "sinh", "cosh", "tanh", "coth", "log", "ln", "lg",
     "exp", "max", "min", "sup", "inf", "det", "dim", "ker", "gcd"
 ]);
-const HWP_SPACES = {",": "~", ":": "~~", ";": "~~~", "!": "", " ": "~",
+const HWP_SPACES = {",": "``", ":": "```", ";": "~", "!": "", " ": "~",
     quad: "~~~~", qquad: "~~~~~~~~"};
 const HWP_ENVIRONMENTS = {
     matrix: "MATRIX", pmatrix: "PMATRIX", bmatrix: "BMATRIX",
@@ -457,7 +457,7 @@ class LatexParser {
             return startsWord(value) ? keyword(value) : token(value);
         }
 
-        const escaped = {"{":"{", "}":"}", "%":"%", "$":"$", "#":"#", "&":"&", "_":"_"};
+        const escaped = {"{":"\\{", "}":"\\}", lbrace:"\\{", rbrace:"\\}", "%":"%", "$":"$", "#":"#", "&":"&", "_":"_"};
         if (hasOwn(escaped, cmd)) return token(escaped[cmd]);
 
         // 미지원 제어어는 0.4와 동일하게 보존하여 잘못된 자동 치환 방지.
@@ -552,7 +552,7 @@ const MathBridgeAPI = {
     convertDetailed,
     latexToHwp: convertLatex,
     normalizeInput: normalizeMathInput,
-    getVersion: () => "0.7.3"
+    getVersion: () => "0.7.4"
 };
 
 if (typeof window !== "undefined") {
